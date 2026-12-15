@@ -5,14 +5,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-issues:
-      priority-high: 3
-      priority-medium: 10
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
-    labels:
-      - "dependencies"
-      - "gradle"
     reviewers:
       - "shuiyind"
 
@@ -21,11 +16,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
-    labels:
-      - "dependencies"
-      - "github-actions"
     reviewers:
       - "shuiyind"
 
@@ -34,8 +27,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "docker"
-    labels:
-      - "dependencies"
-      - "docker"
+    reviewers:
+      - "shuiyind"
