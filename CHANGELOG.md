@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/shuiyind/touhou-little-maid-command-processor/compare/v1.1.0...v1.2.0) (2026-12-21)
+
+
+### 新功能
+
+* **voice:** 实现语音输出（复用女仆 TTS 管线 + 聊天气泡兜底） ([#29](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/29)) ([d9dc53b](https://github.com/shuiyind/touhou-little-maid-command-processor/commit/d9dc53b900c142100fa3038f43362036211e50b5))
+
 ## [1.1.0](https://github.com/shuiyind/touhou-little-maid-command-processor/compare/v1.0.3...v1.1.0) (2026-12-21)
 
 
