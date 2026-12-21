@@ -8,6 +8,7 @@ import com.maidcommandprocessor.handler.PermissionModule;
 import com.maidcommandprocessor.feedback.MaidFeedbackSystem;
 import com.maidcommandprocessor.integration.LittleMaidIntegration;
 import com.maidcommandprocessor.integration.LittleMaidToolRegistry;
+import com.maidcommandprocessor.network.VoicePayloadRegistrar;
 import com.maidcommandprocessor.registry.CommandRegistry;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
@@ -37,6 +38,9 @@ public class MaidCommandProcessor {
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::onConfigLoad);
         modEventBus.addListener(this::onConfigUnload);
+        // Voice output payload channel (mod-bus event; registered without the
+        // deprecated @EventBusSubscriber bus attribute)
+        modEventBus.addListener(VoicePayloadRegistrar::onRegisterPayloadHandlers);
         
         NeoForge.EVENT_BUS.addListener(this::serverAboutToStart);
         NeoForge.EVENT_BUS.register(this);

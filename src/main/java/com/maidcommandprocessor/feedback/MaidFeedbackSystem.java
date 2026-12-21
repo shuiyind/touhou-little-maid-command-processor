@@ -53,23 +53,32 @@ public class MaidFeedbackSystem {
         private final boolean showActionBar;
         private final boolean speak;
         private final UUID targetPlayerId;
-        
+        /**
+         * The maid this feedback belongs to. Held for the lifetime of the
+         * (short, bounded) cooldown-deferred queue so voice output can target
+         * the right maid without a level scan; guarded by isAlive() on use.
+         */
+        private final Entity maidEntity;
+
         public FeedbackMessage(FeedbackType type, String text, Component component,
-                             boolean showActionBar, boolean speak, UUID targetPlayerId) {
+                             boolean showActionBar, boolean speak, UUID targetPlayerId,
+                             Entity maidEntity) {
             this.type = type;
             this.text = text;
             this.component = component;
             this.showActionBar = showActionBar;
             this.speak = speak;
             this.targetPlayerId = targetPlayerId;
+            this.maidEntity = maidEntity;
         }
-        
+
         public FeedbackType getType() { return type; }
         public String getText() { return text; }
         public Component getComponent() { return component; }
         public boolean shouldShowActionBar() { return showActionBar; }
         public boolean shouldSpeak() { return speak; }
         public UUID getTargetPlayerId() { return targetPlayerId; }
+        public Entity getMaidEntity() { return maidEntity; }
     }
     
     /** Maximum pending (cooldown-deferred) messages kept per maid; oldest are dropped. */
@@ -133,20 +142,22 @@ public class MaidFeedbackSystem {
                 Component.translatable(message),
                 showActionBar,
                 speak && config.enableVoiceOutput.get(),
-                player.getUUID()
+                player.getUUID(),
+                maidEntity
             ));
             return;
         }
-        
+
         lastFeedbackTime.put(maidId, now);
-        
+
         deliver(new FeedbackMessage(
             type,
             message,
             Component.translatable(message),
             showActionBar,
             speak && config.enableVoiceOutput.get(),
-            player.getUUID()
+            player.getUUID(),
+            maidEntity
         ), player, config);
     }
     
@@ -183,7 +194,7 @@ public class MaidFeedbackSystem {
         
         // Speak if requested
         if (feedback.shouldSpeak()) {
-            speakFeedback(message);
+            speakFeedback(feedback.getMaidEntity(), message);
         }
         
         MaidCommandProcessor.LOGGER.info(
@@ -280,10 +291,13 @@ public class MaidFeedbackSystem {
         deliver(feedback, player, MaidCommandProcessor.config);
     }
     
-    public static void speakFeedback(String message) {
+    /**
+     * Routes feedback text to the voice output module, which makes the maid
+     * speak it (chat bubble + LittleMaid TTS) when voice output is enabled.
+     */
+    public static void speakFeedback(Entity maidEntity, String message) {
         MaidCommandProcessor.LOGGER.info("Speaking feedback: {}", message);
-        
-        // Use voice output module
-        VoiceOutputModule.speak(message);
+
+        VoiceOutputModule.speak(maidEntity, message);
     }
 }
