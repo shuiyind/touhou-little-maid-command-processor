@@ -20,6 +20,7 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.slf4j.Logger;
 
 @Mod(MaidCommandProcessor.MOD_ID)
@@ -50,8 +51,8 @@ public class MaidCommandProcessor {
         // Classes with NeoForge events should be registered to NeoForge.EVENT_BUS
         NeoForge.EVENT_BUS.register(CommandExecutorModule.class);
         NeoForge.EVENT_BUS.register(CommandRegistry.class);
-        // MaidFeedbackSystem drains cooldown-deferred feedback on server tick
-        // and clears its queues when the server stops
+        // MaidFeedbackSystem drains cooldown-deferred feedback on server tick;
+        // its queues are cleared on server stop by serverStopped below
         NeoForge.EVENT_BUS.register(MaidFeedbackSystem.class);
         
         // PermissionModule and LittleMaidToolRegistry don't have @SubscribeEvent methods, 
@@ -78,7 +79,20 @@ public class MaidCommandProcessor {
         PermissionModule.initialize(server);
         LittleMaidToolRegistry.registerTools();
     }
-    
+
+    @SubscribeEvent
+    private void serverStopped(ServerStoppedEvent event) {
+        // Symmetric to serverAboutToStart: the event identifies the server
+        // that just stopped, so drop the static reference when it matches —
+        // no code should observe a dead server instance after shutdown.
+        if (server == event.getServer()) {
+            server = null;
+        }
+        // Feedback queues may hold entity/player references; clear them so
+        // stale state does not leak across server restarts in one session.
+        MaidFeedbackSystem.clearAllFeedbackQueues();
+    }
+
     private void onConfigLoad(ModConfigEvent.Loading event) {
         LOGGER.info("Config loaded for Maid Command Processor");
     }
