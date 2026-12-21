@@ -124,8 +124,11 @@ configurations {
 }
 
 dependencies {
-    // Touhou Little Maid dependency (local jar)
-    compileOnly fileTree(dir: 'libs', includes: ['*.jar'])
+    // Touhou Little Maid dependency — Curse Maven coordinate for
+    // touhoulittlemaid-1.5.3-neoforge+mc1.21.1 (project 355044, file 8061852).
+    // Byte-identical to the former tracked libs/ jar (SHA1/MD5 cross-checked
+    // against Modrinth and CurseForge); the jar is no longer tracked in git.
+    compileOnly "curse.maven:touhou-little-maid-355044:8061852"
     
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
