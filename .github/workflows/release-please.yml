@@ -1,0 +1,25 @@
+name: Release Please
+
+# 合并到 main 后由 release-please 自动维护 Release PR：
+#   - 按 conventional commit 算版本号（feat=minor / fix=patch / BREAKING=major）
+#   - 更新 CHANGELOG.md + gradle.properties 里的 mod_version
+#   - 合并 Release PR → 自动打 v* tag + 建 GitHub Release → gradle.yml 的 tag 触发构建并附上 mod jar
+# 用 RELEASE_PLEASE_TOKEN（PAT）：默认 GITHUB_TOKEN 打的 tag 不会触发 gradle.yml
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      # 固定 commit SHA（v5，2026-12）：别用可移动的 @v5
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

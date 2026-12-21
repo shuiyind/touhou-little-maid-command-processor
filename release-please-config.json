@@ -1,0 +1,72 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "packages": {
+    ".": {
+      "release-type": "java",
+      "package-name": "touhou-little-maid-command-processor",
+      "include-component-in-tag": false,
+      "skip-snapshot": true,
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "gradle.properties"
+        }
+      ],
+      "changelog-sections": [
+        {
+          "type": "feat",
+          "section": "新功能"
+        },
+        {
+          "type": "fix",
+          "section": "问题修复"
+        },
+        {
+          "type": "perf",
+          "section": "性能优化"
+        },
+        {
+          "type": "deps",
+          "section": "依赖更新"
+        },
+        {
+          "type": "revert",
+          "section": "回滚"
+        },
+        {
+          "type": "docs",
+          "section": "文档"
+        },
+        {
+          "type": "build",
+          "section": "构建"
+        },
+        {
+          "type": "refactor",
+          "section": "重构"
+        },
+        {
+          "type": "chore",
+          "section": "杂项",
+          "hidden": true
+        },
+        {
+          "type": "ci",
+          "section": "CI",
+          "hidden": true
+        },
+        {
+          "type": "test",
+          "section": "测试",
+          "hidden": true
+        },
+        {
+          "type": "style",
+          "section": "格式",
+          "hidden": true
+        }
+      ]
+    }
+  }
+}
