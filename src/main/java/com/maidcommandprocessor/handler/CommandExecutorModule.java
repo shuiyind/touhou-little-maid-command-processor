@@ -2,6 +2,8 @@ package com.maidcommandprocessor.handler;
 
 import com.maidcommandprocessor.MaidCommandProcessor;
 import com.maidcommandprocessor.config.MaidCommandConfig;
+import com.maidcommandprocessor.feedback.MaidFeedbackSystem;
+import com.maidcommandprocessor.feedback.MaidFeedbackSystem.FeedbackType;
 import com.mojang.brigadier.Command;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -82,6 +84,7 @@ public class CommandExecutorModule {
         if (lastExecTime != null && (currentTime - lastExecTime) < COMMAND_DEDUP_WINDOW) {
             MaidCommandProcessor.LOGGER.info("Duplicate command detected, skipping: {} (executed {}ms ago)", 
                 command, currentTime - lastExecTime);
+            MaidFeedbackSystem.sendFeedback(maidOwner, maidEntity, FeedbackType.COOLDOWN, "");
             return 0;
         }
         
@@ -113,9 +116,7 @@ public class CommandExecutorModule {
         }
         
         if (isInCooldown(maidEntity.getUUID())) {
-            sourceStack.sendSystemMessage(
-                Component.translatable("maid_command_processor.error.on_cooldown")
-            );
+            MaidFeedbackSystem.sendFeedback(maidOwner, maidEntity, FeedbackType.COOLDOWN, "");
             return 0;
         }
         
@@ -141,12 +142,19 @@ public class CommandExecutorModule {
                 command
             );
             
+            MaidFeedbackSystem.sendFeedback(maidOwner, maidEntity, FeedbackType.SUCCESS, command);
+            
             return Command.SINGLE_SUCCESS;
         } catch (Exception e) {
             MaidCommandProcessor.LOGGER.error(
                 "Error executing command [{}]: {}",
                 command, e.getMessage(), e
             );
+            
+            MaidFeedbackSystem.sendFeedback(
+                maidOwner, maidEntity, FeedbackType.ERROR, describeError(e)
+            );
+            
             return 0;
         }
     }
@@ -206,11 +214,17 @@ public class CommandExecutorModule {
                     command
                 );
                 
+                MaidFeedbackSystem.sendFeedback(maidOwner, maidEntity, FeedbackType.SUCCESS, command);
+                
                 successCount++;
             } catch (Exception e) {
                 MaidCommandProcessor.LOGGER.error(
                     "Error executing batch command [{}]: {}",
                     command, e.getMessage(), e
+                );
+                
+                MaidFeedbackSystem.sendFeedback(
+                    maidOwner, maidEntity, FeedbackType.ERROR, describeError(e)
                 );
             }
         }
@@ -323,6 +337,13 @@ public class CommandExecutorModule {
         }
         
         return false;
+    }
+    
+    /**
+     * Human-readable error description for feedback messages.
+     */
+    private static String describeError(Exception e) {
+        return e.getMessage() != null ? e.getMessage() : e.toString();
     }
     
     private static String getBaseCommand(String command) {
@@ -466,5 +487,4 @@ public class CommandExecutorModule {
         }
     }
 }
-
 

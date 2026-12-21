@@ -5,6 +5,7 @@ import com.maidcommandprocessor.config.MaidCommandConfig;
 import com.maidcommandprocessor.config.ModRegistryManager;
 import com.maidcommandprocessor.handler.CommandExecutorModule;
 import com.maidcommandprocessor.handler.PermissionModule;
+import com.maidcommandprocessor.feedback.MaidFeedbackSystem;
 import com.maidcommandprocessor.integration.LittleMaidIntegration;
 import com.maidcommandprocessor.integration.LittleMaidToolRegistry;
 import com.maidcommandprocessor.registry.CommandRegistry;
@@ -45,6 +46,9 @@ public class MaidCommandProcessor {
         // Classes with NeoForge events should be registered to NeoForge.EVENT_BUS
         NeoForge.EVENT_BUS.register(CommandExecutorModule.class);
         NeoForge.EVENT_BUS.register(CommandRegistry.class);
+        // MaidFeedbackSystem drains cooldown-deferred feedback on server tick
+        // and clears its queues when the server stops
+        NeoForge.EVENT_BUS.register(MaidFeedbackSystem.class);
         
         // PermissionModule and LittleMaidToolRegistry don't have @SubscribeEvent methods, 
         // so we don't need to register them

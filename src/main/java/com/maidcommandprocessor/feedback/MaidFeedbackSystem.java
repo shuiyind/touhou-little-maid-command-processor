@@ -4,12 +4,37 @@ import com.maidcommandprocessor.MaidCommandProcessor;
 import com.maidcommandprocessor.config.MaidCommandConfig;
 import com.maidcommandprocessor.voice.VoiceOutputModule;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Unified player feedback for maid command execution.
+ * 女仆指令执行的统一玩家反馈系统。
+ *
+ * <p>Delivery rules:
+ * <ul>
+ *   <li>Feedback is delivered immediately unless the per-maid feedback cooldown
+ *       (config: {@code chat.chatResponseCooldown}) is active.</li>
+ *   <li>Feedback blocked by the cooldown is queued (bounded, oldest dropped first)
+ *       and drained by {@link #onServerTick(ServerTickEvent.Post)} — at most one pending
+ *       message per maid per tick, gated by the same cooldown.</li>
+ *   <li>Queued feedback whose target player is offline is dropped.</li>
+ *   <li>Queues are cleared when the server stops.</li>
+ * </ul>
+ */
 public class MaidFeedbackSystem {
     
     public enum FeedbackType {
@@ -27,14 +52,16 @@ public class MaidFeedbackSystem {
         private final Component component;
         private final boolean showActionBar;
         private final boolean speak;
+        private final UUID targetPlayerId;
         
         public FeedbackMessage(FeedbackType type, String text, Component component,
-                             boolean showActionBar, boolean speak) {
+                             boolean showActionBar, boolean speak, UUID targetPlayerId) {
             this.type = type;
             this.text = text;
             this.component = component;
             this.showActionBar = showActionBar;
             this.speak = speak;
+            this.targetPlayerId = targetPlayerId;
         }
         
         public FeedbackType getType() { return type; }
@@ -42,10 +69,37 @@ public class MaidFeedbackSystem {
         public Component getComponent() { return component; }
         public boolean shouldShowActionBar() { return showActionBar; }
         public boolean shouldSpeak() { return speak; }
+        public UUID getTargetPlayerId() { return targetPlayerId; }
     }
     
-    private static final Map<UUID, List<FeedbackMessage>> maidFeedbackQueue = new ConcurrentHashMap<>();
+    /** Maximum pending (cooldown-deferred) messages kept per maid; oldest are dropped. */
+    private static final int MAX_PENDING_PER_MAI = 32;
+    
+    private static final Map<UUID, Deque<FeedbackMessage>> maidFeedbackQueue = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> lastFeedbackTime = new ConcurrentHashMap<>();
+    
+    /**
+     * Drains cooldown-deferred feedback once per server tick (at tick end).
+     */
+    @SubscribeEvent
+    private static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (server == null) {
+            return;
+        }
+        for (UUID maidId : new ArrayList<>(maidFeedbackQueue.keySet())) {
+            processQueuedFeedback(maidId, server);
+        }
+    }
+    
+    /**
+     * Clears all pending feedback when the server stops, so stale state
+     * does not leak across server restarts in the same session.
+     */
+    @SubscribeEvent
+    private static void onServerStopped(ServerStoppedEvent event) {
+        clearAllFeedbackQueues();
+    }
     
     public static void sendFeedback(
             ServerPlayer player,
@@ -65,31 +119,45 @@ public class MaidFeedbackSystem {
             boolean speak) {
         
         MaidCommandConfig config = MaidCommandProcessor.config;
+        UUID maidId = maidEntity.getUUID();
         
-        // Check feedback cooldown
+        // Check feedback cooldown (configurable, default 500ms)
         long now = System.currentTimeMillis();
-        Long lastTime = lastFeedbackTime.get(maidEntity.getUUID());
-        if (lastTime != null && (now - lastTime) < 500) {
-            return; // Too frequent
+        long cooldown = config.getChatResponseCooldown();
+        Long lastTime = lastFeedbackTime.get(maidId);
+        if (lastTime != null && (now - lastTime) < cooldown) {
+            // Too frequent: defer instead of silently dropping
+            enqueuePending(maidId, new FeedbackMessage(
+                type,
+                message,
+                Component.translatable(message),
+                showActionBar,
+                speak && config.enableVoiceOutput.get(),
+                player.getUUID()
+            ));
+            return;
         }
         
-        lastFeedbackTime.put(maidEntity.getUUID(), now);
+        lastFeedbackTime.put(maidId, now);
         
-        // Create feedback message
-        Component component = Component.translatable(message);
-        FeedbackMessage feedback = new FeedbackMessage(
+        deliver(new FeedbackMessage(
             type,
             message,
-            component,
+            Component.translatable(message),
             showActionBar,
-            speak && config.enableVoiceOutput.get()
-        );
+            speak && config.enableVoiceOutput.get(),
+            player.getUUID()
+        ), player, config);
+    }
+    
+    /**
+     * Sends one feedback message to the player using the configured response
+     * templates. Shared by the immediate path and the deferred queue drain.
+     */
+    private static void deliver(FeedbackMessage feedback, ServerPlayer player, MaidCommandConfig config) {
+        String message = feedback.getText();
         
-        // Add to queue
-        maidFeedbackQueue.computeIfAbsent(maidEntity.getUUID(), k -> new ArrayList<>()).add(feedback);
-        
-        // Send to player
-        switch (type) {
+        switch (feedback.getType()) {
             case SUCCESS -> player.sendSystemMessage(
                 Component.literal(String.format(config.getSuccessResponse(), message))
             );
@@ -105,34 +173,51 @@ public class MaidFeedbackSystem {
             case NO_PERMISSION -> player.sendSystemMessage(
                 Component.literal(config.getNoPermissionResponse())
             );
-            case CHAT_RESPONSE -> player.sendSystemMessage(component);
+            case CHAT_RESPONSE -> player.sendSystemMessage(feedback.getComponent());
         }
         
-        // Show action bar if requested
-        if (showActionBar) {
-            player.sendSystemMessage(Component.literal("[" + message + "]"));
+        // Show in the real action bar if requested
+        if (feedback.shouldShowActionBar()) {
+            player.displayClientMessage(Component.literal(message), true);
         }
         
         // Speak if requested
-        if (speak && config.enableVoiceOutput.get()) {
+        if (feedback.shouldSpeak()) {
             speakFeedback(message);
         }
         
         MaidCommandProcessor.LOGGER.info(
             "Sent {} feedback to {} for maid {}",
-            type, player.getName().getString(), maidEntity.getUUID()
+            feedback.getType(), player.getName().getString(), player.getUUID()
         );
     }
     
-    public static void speakFeedback(String message) {
-        MaidCommandProcessor.LOGGER.info("Speaking feedback: {}", message);
-        
-        // Use voice output module
-        VoiceOutputModule.speak(message);
+    private static void enqueuePending(UUID maidId, FeedbackMessage feedback) {
+        Deque<FeedbackMessage> queue = maidFeedbackQueue.computeIfAbsent(
+            maidId, k -> new ArrayDeque<>()
+        );
+        synchronized (queue) {
+            while (queue.size() >= MAX_PENDING_PER_MAI) {
+                queue.pollFirst(); // drop oldest to keep the queue bounded
+                MaidCommandProcessor.LOGGER.warn(
+                    "Feedback queue for maid {} is full, dropping oldest message", maidId
+                );
+            }
+            queue.addLast(feedback);
+        }
+        MaidCommandProcessor.LOGGER.debug(
+            "Feedback for maid {} deferred by cooldown", maidId
+        );
     }
     
     public static List<FeedbackMessage> getFeedbackQueue(UUID maidId) {
-        return maidFeedbackQueue.getOrDefault(maidId, Collections.emptyList());
+        Deque<FeedbackMessage> queue = maidFeedbackQueue.get(maidId);
+        if (queue == null) {
+            return Collections.emptyList();
+        }
+        synchronized (queue) {
+            return List.copyOf(queue);
+        }
     }
     
     public static void clearFeedbackQueue(UUID maidId) {
@@ -146,15 +231,59 @@ public class MaidFeedbackSystem {
         MaidCommandProcessor.LOGGER.info("Cleared all feedback queues");
     }
     
+    /**
+     * Processes at most one pending feedback message for the given maid,
+     * gated by the feedback cooldown. Called every server tick.
+     */
     public static void processQueuedFeedback(UUID maidId) {
-        List<FeedbackMessage> queue = maidFeedbackQueue.get(maidId);
-        if (queue != null && !queue.isEmpty()) {
-            MaidCommandProcessor.LOGGER.info(
-                "Processing {} feedback messages for maid {}",
-                queue.size(), maidId
-            );
-            // In a real implementation, this would process the queue
-            // For now, just log
+        processQueuedFeedback(maidId, MaidCommandProcessor.server);
+    }
+    
+    private static void processQueuedFeedback(UUID maidId, MinecraftServer server) {
+        if (server == null) {
+            return;
         }
+        
+        Deque<FeedbackMessage> queue = maidFeedbackQueue.get(maidId);
+        if (queue == null) {
+            return;
+        }
+        
+        long now = System.currentTimeMillis();
+        long cooldown = MaidCommandProcessor.config.getChatResponseCooldown();
+        Long lastTime = lastFeedbackTime.get(maidId);
+        if (lastTime != null && (now - lastTime) < cooldown) {
+            return; // still cooling down
+        }
+        
+        FeedbackMessage feedback;
+        synchronized (queue) {
+            if (queue.isEmpty()) {
+                return;
+            }
+            feedback = queue.pollFirst();
+            if (queue.isEmpty()) {
+                maidFeedbackQueue.remove(maidId, queue);
+            }
+        }
+        
+        ServerPlayer player = server.getPlayerList().getPlayer(feedback.getTargetPlayerId());
+        if (player == null) {
+            MaidCommandProcessor.LOGGER.warn(
+                "Dropping feedback for offline player {} (maid {})",
+                feedback.getTargetPlayerId(), maidId
+            );
+            return;
+        }
+        
+        lastFeedbackTime.put(maidId, now);
+        deliver(feedback, player, MaidCommandProcessor.config);
+    }
+    
+    public static void speakFeedback(String message) {
+        MaidCommandProcessor.LOGGER.info("Speaking feedback: {}", message);
+        
+        // Use voice output module
+        VoiceOutputModule.speak(message);
     }
 }
