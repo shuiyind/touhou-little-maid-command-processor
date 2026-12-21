@@ -104,8 +104,15 @@ public class MaidFeedbackSystem {
     /**
      * Clears all pending feedback when the server stops, so stale state
      * does not leak across server restarts in the same session.
+     *
+     * <p>The {@code event} parameter is required by the NeoForge event bus
+     * (handlers receive their event by type) but is not needed here, hence
+     * the unused-parameter suppression — same pattern as
+     * {@code CommandQueueModule#onMaidTick}.
      */
     @SubscribeEvent
+    @SuppressWarnings("unused")
+    // nosem
     private static void onServerStopped(ServerStoppedEvent event) {
         clearAllFeedbackQueues();
     }
