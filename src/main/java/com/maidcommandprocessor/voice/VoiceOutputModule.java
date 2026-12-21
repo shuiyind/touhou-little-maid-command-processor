@@ -1,101 +1,85 @@
 package com.maidcommandprocessor.voice;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.maidcommandprocessor.MaidCommandProcessor;
-import com.maidcommandprocessor.config.MaidCommandConfig;
+import com.maidcommandprocessor.network.VoiceSpeakPayload;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
+/**
+ * Voice output for maid command feedback.
+ *
+ * <p>Speech synthesis itself is a client-side capability: for each utterance
+ * the server first adds a chat bubble (visible to every client tracking the
+ * maid, and the fallback when no TTS is configured), then sends a
+ * {@link VoiceSpeakPayload} to those clients. Each client synthesizes the
+ * speech through the TTS site the player configured for that maid in the
+ * LittleMaid AI settings GUI — see
+ * {@link com.maidcommandprocessor.client.VoiceSpeakClientHandler}.
+ *
+ * <p>Disabled by default (config: {@code voice.enableVoiceOutput}). The voice
+ * model and language follow the maid's own TTS configuration, not this mod's
+ * config.
+ */
 public class VoiceOutputModule {
-    
-    private static final Map<String, VoiceSynthesizer> synthesizers = new ConcurrentHashMap<>();
-    private static boolean initialized = false;
-    
-    public static class VoiceSynthesizer {
-        private final String name;
-        private final String language;
-        private final double quality;
-        private final boolean available;
-        
-        public VoiceSynthesizer(String name, String language, double quality, boolean available) {
-            this.name = name;
-            this.language = language;
-            this.quality = quality;
-            this.available = available;
-        }
-        
-        public String getName() { return name; }
-        public String getLanguage() { return language; }
-        public double getQuality() { return quality; }
-        public boolean isAvailable() { return available; }
-    }
-    
+
+    private static volatile boolean initialized = false;
+
     public static void initialize() {
-        MaidCommandConfig config = MaidCommandProcessor.config;
-        
-        // Register available synthesizers
-        synthesizers.put("windows_speech_synth", 
-            new VoiceSynthesizer("Windows Speech Synthesis", config.voiceOutputLanguage.get(), 0.7, isWindowsAvailable()));
-        synthesizers.put("google_tts", 
-            new VoiceSynthesizer("Google Text-to-Speech", config.voiceOutputLanguage.get(), 0.9, isGoogleTTSAvailable()));
-        synthesizers.put("edge_tts", 
-            new VoiceSynthesizer("Edge TTS", config.voiceOutputLanguage.get(), 0.85, true));
-        
         initialized = true;
-        MaidCommandProcessor.LOGGER.info("Voice Output Module initialized");
-        MaidCommandProcessor.LOGGER.info("Available synthesizers: {}", synthesizers.size());
-    }
-    
-    private static boolean isWindowsAvailable() {
-        String os = System.getProperty("os.name").toLowerCase();
-        return os.contains("win");
-    }
-    
-    private static boolean isGoogleTTSAvailable() {
-        // Check if TTS is available
-        return true; // Use LittleMaid's TTS
-    }
-    
-    public static String speak(String text) {
-        if (!MaidCommandProcessor.config.enableVoiceOutput.get()) {
-            return null;
-        }
-        
-        MaidCommandProcessor.LOGGER.info("Speaking: {}", text);
-        
-        // Try each synthesizer
-        for (Map.Entry<String, VoiceSynthesizer> entry : synthesizers.entrySet()) {
-            VoiceSynthesizer synthesizer = entry.getValue();
-            if (synthesizer.isAvailable()) {
-                MaidCommandProcessor.LOGGER.info(
-                    "Using synthesizer: {}, quality: {}",
-                    synthesizer.getName(), synthesizer.getQuality()
-                );
-                return speakWithSynthesizer(text, synthesizer);
-            }
-        }
-        
-        MaidCommandProcessor.LOGGER.warn("No voice synthesizer available");
-        return null;
-    }
-    
-    private static String speakWithSynthesizer(String text, VoiceSynthesizer synthesizer) {
-        // Placeholder for actual speech synthesis implementation
         MaidCommandProcessor.LOGGER.info(
-            "Synthesizing with: {}, text: {}",
-            synthesizer.getName(), text
-        );
-        
-        // In a real implementation, this would call the actual TTS API
-        // and return the audio file path or stream
-        return null;
+                "Voice Output Module initialized (speech delegated to LittleMaid TTS via client payloads)");
     }
-    
-    public static Map<String, VoiceSynthesizer> getSynthesizers() {
-        return synthesizers;
-    }
-    
+
     public static boolean isInitialized() {
         return initialized;
+    }
+
+    /**
+     * Makes the given maid speak the text: adds a chat bubble and asks every
+     * client tracking the maid to synthesize the speech through the maid's
+     * configured TTS site. Safe to call from any thread; entity data changes
+     * and packet dispatch are handed to the server thread when needed.
+     *
+     * @param maidEntity the maid that should speak (must be an {@link EntityMaid})
+     * @param text       plain text to speak and display; ignored when null/blank
+     */
+    public static void speak(Entity maidEntity, String text) {
+        if (!MaidCommandProcessor.config.enableVoiceOutput.get()) {
+            return;
+        }
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        MinecraftServer server = MaidCommandProcessor.server;
+        if (server == null) {
+            return;
+        }
+        if (!(maidEntity instanceof EntityMaid maid) || !maid.isAlive()) {
+            MaidCommandProcessor.LOGGER.debug("Voice output skipped: maid entity unavailable");
+            return;
+        }
+        if (server.getRunningThread() != Thread.currentThread()) {
+            server.submit(() -> speakInternal(maid, text));
+        } else {
+            speakInternal(maid, text);
+        }
+    }
+
+    /** Must run on the server thread (entity data + packet dispatch). */
+    private static void speakInternal(EntityMaid maid, String text) {
+        long bubbleId = 0L;
+        try {
+            bubbleId = maid.getChatBubbleManager().addTextChatBubble(text);
+        } catch (Throwable t) {
+            MaidCommandProcessor.LOGGER.warn(
+                    "Failed to add chat bubble for maid {}: {}", maid.getUUID(), t.toString());
+        }
+        PacketDistributor.sendToPlayersTrackingEntity(
+                maid, new VoiceSpeakPayload(maid.getUUID(), maid.getId(), text, bubbleId));
+        MaidCommandProcessor.LOGGER.debug(
+                "Voice output: maid {} speaking ({} chars, bubbleId={})",
+                maid.getUUID(), text.length(), bubbleId);
     }
 }

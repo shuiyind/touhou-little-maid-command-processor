@@ -142,17 +142,20 @@ public class CommandExecutorModule {
                 command
             );
             
-            MaidFeedbackSystem.sendFeedback(maidOwner, maidEntity, FeedbackType.SUCCESS, command);
-            
+            // speak=true: when voice output is enabled the maid also narrates
+            // the result (chat bubble + LittleMaid TTS); cooldown feedback
+            // stays silent to avoid repetitive chatter.
+            MaidFeedbackSystem.sendFeedback(maidOwner, maidEntity, FeedbackType.SUCCESS, command, false, true);
+
             return Command.SINGLE_SUCCESS;
         } catch (Exception e) {
             MaidCommandProcessor.LOGGER.error(
                 "Error executing command [{}]: {}",
                 command, e.getMessage(), e
             );
-            
+
             MaidFeedbackSystem.sendFeedback(
-                maidOwner, maidEntity, FeedbackType.ERROR, describeError(e)
+                maidOwner, maidEntity, FeedbackType.ERROR, describeError(e), false, true
             );
             
             return 0;
@@ -214,17 +217,17 @@ public class CommandExecutorModule {
                     command
                 );
                 
-                MaidFeedbackSystem.sendFeedback(maidOwner, maidEntity, FeedbackType.SUCCESS, command);
-                
+                MaidFeedbackSystem.sendFeedback(maidOwner, maidEntity, FeedbackType.SUCCESS, command, false, true);
+
                 successCount++;
             } catch (Exception e) {
                 MaidCommandProcessor.LOGGER.error(
                     "Error executing batch command [{}]: {}",
                     command, e.getMessage(), e
                 );
-                
+
                 MaidFeedbackSystem.sendFeedback(
-                    maidOwner, maidEntity, FeedbackType.ERROR, describeError(e)
+                    maidOwner, maidEntity, FeedbackType.ERROR, describeError(e), false, true
                 );
             }
         }
