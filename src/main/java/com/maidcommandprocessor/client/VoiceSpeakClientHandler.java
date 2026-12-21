@@ -28,6 +28,15 @@ public final class VoiceSpeakClientHandler {
     private VoiceSpeakClientHandler() {
     }
 
+    /**
+     * The {@code context} parameter is part of the {@code IPayloadHandler}
+     * contract this method fulfils (the registrar forwards it via a lambda)
+     * but is not needed here — the handler already runs on the client main
+     * thread — hence the unused-parameter suppression, same pattern as
+     * {@code CommandQueueModule#onMaidTick}.
+     */
+    @SuppressWarnings("unused")
+    // nosem
     public static void handle(VoiceSpeakPayload payload, IPayloadContext context) {
         try {
             Minecraft minecraft = Minecraft.getInstance();
