@@ -10,6 +10,9 @@ updates:
       prefix: "deps"
     reviewers:
       - "shuiyind"
+    groups:
+      gradle-minor-patch:
+        update-types: ["minor", "patch"]
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
@@ -21,14 +24,7 @@ updates:
       prefix: "ci"
     reviewers:
       - "shuiyind"
+    groups:
+      actions:
+        patterns: ["*"]
 
-  # Docker
-  - package-ecosystem: "docker"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "docker"
-    reviewers:
-      - "shuiyind"
