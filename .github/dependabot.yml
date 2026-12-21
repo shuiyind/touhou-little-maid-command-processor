@@ -22,13 +22,3 @@ updates:
     reviewers:
       - "shuiyind"
 
-  # Docker
-  - package-ecosystem: "docker"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "docker"
-    reviewers:
-      - "shuiyind"
