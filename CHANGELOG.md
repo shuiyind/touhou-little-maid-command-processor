@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/shuiyind/touhou-little-maid-command-processor/compare/v1.2.0...v1.2.1) (2026-12-21)
+
+
+### 问题修复
+
+* **codeql:** properly resolve unused-parameter alerts [#30](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/30) [#31](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/31) ([#33](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/33)) ([28762ec](https://github.com/shuiyind/touhou-little-maid-command-processor/commit/28762ec1afaca9d448f57c5f9aa38161465db39e))
+* **codeql:** resolve unused-parameter alerts [#30](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/30) [#31](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/31) ([#31](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/31)) ([383cea2](https://github.com/shuiyind/touhou-little-maid-command-processor/commit/383cea2dafb4d3a2028d79da5f7c902a0b862521))
+
 ## [1.2.0](https://github.com/shuiyind/touhou-little-maid-command-processor/compare/v1.1.0...v1.2.0) (2026-12-21)
 
 
