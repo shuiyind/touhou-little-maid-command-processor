@@ -8,7 +8,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayDeque;
@@ -32,7 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *       and drained by {@link #onServerTick(ServerTickEvent.Post)} — at most one pending
  *       message per maid per tick, gated by the same cooldown.</li>
  *   <li>Queued feedback whose target player is offline is dropped.</li>
- *   <li>Queues are cleared when the server stops.</li>
+ *   <li>Queues are cleared when the server stops (handled by
+ *       {@code MaidCommandProcessor#serverStopped}).</li>
  * </ul>
  */
 public class MaidFeedbackSystem {
@@ -99,22 +99,6 @@ public class MaidFeedbackSystem {
         for (UUID maidId : new ArrayList<>(maidFeedbackQueue.keySet())) {
             processQueuedFeedback(maidId, server);
         }
-    }
-    
-    /**
-     * Clears all pending feedback when the server stops, so stale state
-     * does not leak across server restarts in the same session.
-     *
-     * <p>The {@code event} parameter is required by the NeoForge event bus
-     * (handlers receive their event by type) but is not needed here, hence
-     * the unused-parameter suppression — same pattern as
-     * {@code CommandQueueModule#onMaidTick}.
-     */
-    @SubscribeEvent
-    @SuppressWarnings("unused")
-    // nosem
-    private static void onServerStopped(ServerStoppedEvent event) {
-        clearAllFeedbackQueues();
     }
     
     public static void sendFeedback(

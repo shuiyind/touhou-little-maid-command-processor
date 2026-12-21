@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.handling.IPayloadHandler;
 
 /**
  * Client-side handling of {@link VoiceSpeakPayload}: makes the target maid
@@ -21,23 +22,24 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * a visible fallback, so this is a graceful no-op rather than an error.
  *
  * <p>This class references client-only Minecraft classes and must only be
- * loaded on the client distribution (guarded at the registration site).
+ * loaded on the client distribution: the registrar reaches {@link #INSTANCE}
+ * only inside a distribution-guarded lambda body, so a dedicated server
+ * never loads this class.
  */
-public final class VoiceSpeakClientHandler {
+public final class VoiceSpeakClientHandler implements IPayloadHandler<VoiceSpeakPayload> {
+
+    public static final VoiceSpeakClientHandler INSTANCE = new VoiceSpeakClientHandler();
 
     private VoiceSpeakClientHandler() {
     }
 
     /**
-     * The {@code context} parameter is part of the {@code IPayloadHandler}
-     * contract this method fulfils (the registrar forwards it via a lambda)
-     * but is not needed here — the handler already runs on the client main
-     * thread — hence the unused-parameter suppression, same pattern as
-     * {@code CommandQueueModule#onMaidTick}.
+     * {@inheritDoc} — the {@code context} parameter is required by the
+     * {@link IPayloadHandler} contract; nothing is needed from it here
+     * because this handler already runs on the client main thread.
      */
-    @SuppressWarnings("unused")
-    // nosem
-    public static void handle(VoiceSpeakPayload payload, IPayloadContext context) {
+    @Override
+    public void handle(VoiceSpeakPayload payload, IPayloadContext context) {
         try {
             Minecraft minecraft = Minecraft.getInstance();
             Level level = minecraft.level;
