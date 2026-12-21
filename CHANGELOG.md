@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/shuiyind/touhou-little-maid-command-processor/compare/v1.0.3...v1.1.0) (2026-12-21)
+
+
+### 新功能
+
+* **feedback:** 完成反馈系统并接入命令执行反馈 ([#27](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/27)) ([6d2cbac](https://github.com/shuiyind/touhou-little-maid-command-processor/commit/6d2cbac464dccae70708459bfcaa6281cea090ae))
+
 ## [1.0.3](https://github.com/shuiyind/touhou-little-maid-command-processor/compare/v1.0.2...v1.0.3) (2026-12-21)
 
 
