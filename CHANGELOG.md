@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/shuiyind/touhou-little-maid-command-processor/compare/v1.2.1...v1.3.0) (2026-12-22)
+
+
+### 新功能
+
+* 完成指令工具可用性收尾 ([#36](https://github.com/shuiyind/touhou-little-maid-command-processor/issues/36)) ([7c7a1e0](https://github.com/shuiyind/touhou-little-maid-command-processor/commit/7c7a1e060f96cdb97dec8f139a54c9b0e3bebb2e))
+
 ## [1.2.1](https://github.com/shuiyind/touhou-little-maid-command-processor/compare/v1.2.0...v1.2.1) (2026-12-21)
 
 
