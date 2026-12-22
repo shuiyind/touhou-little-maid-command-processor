@@ -2,24 +2,21 @@ package com.maidcommandprocessor.ai;
 
 import com.github.tartaricacid.touhoulittlemaid.ai.agent.tool.ITool;
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.entity.LLMCallback;
+import com.github.tartaricacid.touhoulittlemaid.ai.service.function.schema.parameter.BoolParameter;
+import com.github.tartaricacid.touhoulittlemaid.ai.service.function.schema.parameter.IntegerParameter;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.function.schema.parameter.ObjectParameter;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.function.schema.parameter.Parameter;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.function.schema.parameter.StringParameter;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.maidcommandprocessor.MaidCommandProcessor;
 import com.maidcommandprocessor.handler.CommandExecutorModule;
-import net.minecraft.commands.CommandSourceStack;
+import com.maidcommandprocessor.handler.CommandExecutorModule.CommandExecutionResult;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-
-import java.util.List;
-import java.util.Optional;
 
 public class ApplyEffectTool implements ITool<ApplyEffectTool.ApplyEffectResult> {
     
@@ -72,19 +69,23 @@ public class ApplyEffectTool implements ITool<ApplyEffectTool.ApplyEffectResult>
         
         param.addProperties(PARAM_EFFECT_TYPE, effectTypeParam, true);
         
-        StringParameter durationParam = StringParameter.create()
+        IntegerParameter durationParam = IntegerParameter.create()
             .setTitle("Duration (real-time seconds)")
-            .setDescription("How long the effect lasts in REAL TIME seconds (default: 60 seconds). E.g., 60=1分钟, 3600=1小时, 86400=24小时");
+            .setDescription("How long the effect lasts in REAL TIME seconds (default: 60 seconds). E.g., 60=1分钟, 3600=1小时, 86400=24小时")
+            .setMinimum(1)
+            .setMaximum(EffectCommandBuilder.MAX_DURATION_SECONDS);
         
         param.addProperties(PARAM_DURATION, durationParam, false);
         
-        StringParameter amplifierParam = StringParameter.create()
+        IntegerParameter amplifierParam = IntegerParameter.create()
             .setTitle("Amplifier (0-255)")
-            .setDescription("Effect strength: 0=I, 1=II, 2=III, etc. (default: 0)");
+            .setDescription("Effect strength: 0=I, 1=II, 2=III, etc. (default: 0)")
+            .setMinimum(0)
+            .setMaximum(255);
         
         param.addProperties(PARAM_AMPLIFIER, amplifierParam, false);
         
-        StringParameter particlesParam = StringParameter.create()
+        Parameter particlesParam = BoolParameter.create()
             .setTitle("Show Particles")
             .setDescription("Whether to show particle effects (default: true)");
         
@@ -107,14 +108,14 @@ public class ApplyEffectTool implements ITool<ApplyEffectTool.ApplyEffectResult>
     @Override
     public LLMCallback onCall(String toolId, ApplyEffectResult result, LLMCallback callback) {
         if (callback.getMaid() == null) {
-            return callback.addToolResult(toolId, "Error: Maid is not valid");
+            return callback.addToolResult("Error: Maid is not valid", toolId);
         }
         
         EntityMaid maid = callback.getMaid();
         LivingEntity ownerEntity = maid.getOwner();
         
         if (!(ownerEntity instanceof ServerPlayer owner)) {
-            return callback.addToolResult(toolId, "Error: Owner is not a valid player");
+            return callback.addToolResult("Error: Owner is not a valid player", toolId);
         }
         
         MaidCommandProcessor.LOGGER.info("ApplyEffectTool called with target: {}, effect_type: {}, duration: {}, amplifier: {}", 
@@ -122,20 +123,22 @@ public class ApplyEffectTool implements ITool<ApplyEffectTool.ApplyEffectResult>
         
         try {
             // 构建效果命令
-            String command = buildEffectCommand(result);
+            String command = EffectCommandBuilder.build(
+                    result.target(), result.effectType(), result.duration(), result.amplifier(), result.showParticles()
+            );
             
             MaidCommandProcessor.LOGGER.info("Applying effect: {} to {} with command: {}", 
                 result.effectType(), result.target(), command);
             
             // 执行命令
-            int result_code = CommandExecutorModule.executeCommand(
+            CommandExecutionResult execution = CommandExecutorModule.executeCommand(
                 owner.createCommandSourceStack(),
                 command,
                 owner,
                 maid
             );
             
-            if (result_code == 1) {
+            if (execution.succeeded()) {
                 String response = String.format(
                     "Successfully applied '%s' effect to %s for %d seconds (amplifier: %d)\n%s",
                     result.effectType(),
@@ -145,60 +148,26 @@ public class ApplyEffectTool implements ITool<ApplyEffectTool.ApplyEffectResult>
                     result.description()
                 );
                 MaidCommandProcessor.LOGGER.info(response);
-                return callback.addToolResult(toolId, response);
+                return callback.addToolResult(response, toolId);
             } else {
                 String response = String.format(
-                    "Failed to apply '%s' effect to %s",
+                    "Failed to apply '%s' effect to %s: %s",
                     result.effectType(),
-                    result.target()
+                    result.target(),
+                    execution.message()
                 );
                 MaidCommandProcessor.LOGGER.warn(response);
-                return callback.addToolResult(toolId, response);
+                return callback.addToolResult(response, toolId);
             }
+        } catch (IllegalArgumentException e) {
+            return callback.addToolResult("Invalid effect parameters: " + e.getMessage(), toolId);
         } catch (Exception e) {
             String errorMsg = "Error applying effect: " + e.getMessage();
             MaidCommandProcessor.LOGGER.error(errorMsg, e);
-            return callback.addToolResult(toolId, errorMsg);
+            return callback.addToolResult(errorMsg, toolId);
         }
     }
-    
-    private String buildEffectCommand(ApplyEffectResult result) {
-        // 构建 /effect give 命令
-        StringBuilder command = new StringBuilder();
-        command.append("/effect give ");
-        
-        // 目标
-        if (result.target().startsWith("@")) {
-            command.append(result.target());
-        } else {
-            // 如果是玩家名称，转换为 @s 或具体玩家选择器
-            command.append("@s");
-        }
-        
-        // 效果类型（添加 minecraft: 前缀）
-        String effectId = result.effectType();
-        if (!effectId.contains(":")) {
-            effectId = "minecraft:" + effectId;
-        }
-        command.append(" ").append(effectId);
-        
-        // 持续时间（转换为游戏刻：1秒=20刻）
-        int ticks = result.duration() * 20;
-        command.append(" ").append(ticks);
-        
-        // 强度
-        command.append(" ").append(result.amplifier());
-        
-        // 是否显示粒子效果
-        if (result.showParticles()) {
-            command.append(" true");
-        } else {
-            command.append(" false");
-        }
-        
-        return command.toString();
-    }
-    
+
     @Override
     public Component invocationSummaryComponent(ApplyEffectResult result) {
         return Component.literal("Applying effect: " + result.effectType());

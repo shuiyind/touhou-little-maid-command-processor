@@ -130,7 +130,7 @@ public class MaidFeedbackSystem {
             enqueuePending(maidId, new FeedbackMessage(
                 type,
                 message,
-                Component.translatable(message),
+                Component.literal(message),
                 showActionBar,
                 speak && config.enableVoiceOutput.get(),
                 player.getUUID(),
@@ -144,7 +144,7 @@ public class MaidFeedbackSystem {
         deliver(new FeedbackMessage(
             type,
             message,
-            Component.translatable(message),
+            Component.literal(message),
             showActionBar,
             speak && config.enableVoiceOutput.get(),
             player.getUUID(),

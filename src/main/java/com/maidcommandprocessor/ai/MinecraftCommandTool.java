@@ -10,6 +10,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.maidcommandprocessor.MaidCommandProcessor;
 import com.maidcommandprocessor.handler.CommandExecutorModule;
+import com.maidcommandprocessor.handler.CommandExecutorModule.CommandExecutionResult;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -17,7 +18,9 @@ import net.minecraft.world.entity.Entity;
 public class MinecraftCommandTool implements ITool<MinecraftCommandTool.CommandResult> {
     
     public static final String TOOL_ID = "minecraft_command";
-    private static final String TOOL_DESC = "Execute a Minecraft command. This allows the maid to perform actions like changing weather, giving items, teleporting, etc.";
+    private static final String TOOL_DESC = "Execute a Minecraft command for the maid's owner, such as changing weather, giving items or teleporting. "
+            + "Use Minecraft 1.21.1 command syntax: item data uses item components (for example diamond_sword[...]) instead of legacy NBT {...} tags. "
+            + "Only commands allowed by the owner's maid permission level will run.";
     
     public static final String PARAM_COMMAND = "command";
     public static final String PARAM_DESCRIPTION = "description";
@@ -70,14 +73,14 @@ public class MinecraftCommandTool implements ITool<MinecraftCommandTool.CommandR
         MaidCommandProcessor.LOGGER.info("MinecraftCommandTool called with command: {}, description: {}", result.command(), result.description());
         
         if (callback.getMaid() == null) {
-            return callback.addToolResult(toolId, "Error: Maid is not valid");
+            return callback.addToolResult("Error: Maid is not valid", toolId);
         }
         
         EntityMaid maid = callback.getMaid();
         net.minecraft.world.entity.LivingEntity ownerEntity = maid.getOwner();
         
         if (!(ownerEntity instanceof ServerPlayer owner)) {
-            return callback.addToolResult(toolId, "Error: Owner is not a valid player");
+            return callback.addToolResult("Error: Owner is not a valid player", toolId);
         }
         
         try {
@@ -91,27 +94,27 @@ public class MinecraftCommandTool implements ITool<MinecraftCommandTool.CommandR
                 result.command(), owner.createCommandSourceStack()
             );
             
-            int result_code = CommandExecutorModule.executeCommand(
+            CommandExecutionResult execution = CommandExecutorModule.executeCommand(
                 owner.createCommandSourceStack(),
                 result.command(),
                 owner,
                 maid
             );
             
-            if (result_code > 0) {
-                String response = "Successfully executed command: " + result.command() + "\n" + result.description();
+            if (execution.succeeded()) {
+                String response = "Successfully executed command: " + result.command()
+                        + "\n" + result.description();
                 MaidCommandProcessor.LOGGER.info(response);
-                return callback.addToolResult(toolId, response);
+                return callback.addToolResult(response, toolId);
             } else {
-                // executeCommand already sets cooldown before execution, so no need to check again here
-                String response = "Command execution failed: " + result.command();
+                String response = "Command execution failed: " + result.command() + " — " + execution.message();
                 MaidCommandProcessor.LOGGER.warn(response);
-                return callback.addToolResult(toolId, response);
+                return callback.addToolResult(response, toolId);
             }
         } catch (Exception e) {
             String error_msg = "Error executing command '" + result.command() + "': " + e.getMessage();
             MaidCommandProcessor.LOGGER.error(error_msg, e);
-            return callback.addToolResult(toolId, error_msg);
+            return callback.addToolResult(error_msg, toolId);
         }
     }
     

@@ -23,11 +23,9 @@ Players can interact with maids via chat (press T) and the AI will execute comma
 grant items, or perform actions based on natural language understanding.
 
 Features:
-- Permission-based command execution (whitelist/admin)
-- Compatible with vanilla Minecraft commands
-- Compatible with Little Maid mod commands
-- Extensible command compatibility for modpacks
-- AI dialogue integration for natural language command execution
+- Tiered maid-command permissions for vanilla and modded commands
+- Truthful success/failure feedback and optional speech through the maid's TTS
+- AI tool integration for natural-language command execution
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML
@@ -53,10 +51,10 @@ Features:
     ordering="NONE"
     side="BOTH"
 
-# Little Maid mod is an optional dependency
+# Touhou Little Maid is a required dependency: the AI tools use its extension API at runtime.
 [[dependencies.${mod_id}]]
-    modId="littlemaid"
-    type="optional"
-    versionRange="[1.0,)"
-    ordering="NONE"
+    modId="touhou_little_maid"
+    type="required"
+    versionRange="[1.5.3,)"
+    ordering="AFTER"
     side="BOTH"

@@ -129,6 +129,12 @@ dependencies {
     // Byte-identical to the former tracked libs/ jar (SHA1/MD5 cross-checked
     // against Modrinth and CurseForge); the jar is no longer tracked in git.
     compileOnly "curse.maven:touhou-little-maid-355044:8061852"
+    // Same mod is loaded in development runs (runClient/runServer) without
+    // being embedded in the published mod jar.
+    localRuntime "curse.maven:touhou-little-maid-355044:8061852"
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
@@ -151,6 +157,10 @@ dependencies {
     // For more info:
     // http://www.gradle.org/docs/current/userguide/artifact_dependencies_tutorial.html
     // http://www.gradle.org/docs/current/userguide/dependency_management.html
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.
