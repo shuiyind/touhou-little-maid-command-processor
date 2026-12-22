@@ -10,9 +10,8 @@ public class MaidCommandConfig {
     // Permission settings
     public final ModConfigSpec.BooleanValue requirePermission;
 
-    // Command compatibility settings
+    // Legacy-named master switch: false disables all maid command execution
     public final ModConfigSpec.BooleanValue allowVanillaCommands;
-    public final ModConfigSpec.BooleanValue allowMaidModCommands;
 
     // Response templates
     public final ModConfigSpec.ConfigValue<String> successResponse;
@@ -23,10 +22,8 @@ public class MaidCommandConfig {
 
     // Voice settings (use LittleMaid's TTS)
     public final ModConfigSpec.BooleanValue enableVoiceOutput;
-    public final ModConfigSpec.ConfigValue<String> voiceOutputLanguage;
 
     // Chat settings
-    public final ModConfigSpec.BooleanValue enableChatResponse;
     public final ModConfigSpec.ConfigValue<Integer> chatResponseCooldown;
 
     // Dangerous command blacklist
@@ -43,6 +40,13 @@ public class MaidCommandConfig {
             .define("requirePermission", true);
         builder.pop();
 
+        // Keep the old key name so existing servers with false stay disabled.
+        builder.comment("Legacy command switch\n旧版指令总开关").push("command_compatibility");
+        allowVanillaCommands = builder
+            .comment("Master switch kept for backwards compatibility. false disables ALL maid AI command execution, including modded commands, regardless of permission level.\n兼容旧版的指令总开关。false 会禁止所有女仆 AI 指令（包括模组指令），不论权限等级。")
+            .define("allowVanillaCommands", true);
+        builder.pop();
+
         // Dangerous command blacklist
         builder.comment("Dangerous command blacklist\n危险指令黑名单").push("dangerous_commands");
         java.util.List<String> defaultDangerousCommands = java.util.Arrays.asList(
@@ -57,26 +61,16 @@ public class MaidCommandConfig {
             .defineInRange("minPermissionForDangerous", 2, 1, 3);
         builder.pop();
 
-        // Command compatibility settings
-        builder.comment("Command compatibility settings\n指令兼容性设置").push("command_compatibility");
-        allowVanillaCommands = builder
-            .comment("Allow vanilla Minecraft commands\n允许使用原版 Minecraft 指令")
-            .define("allowVanillaCommands", true);
-        allowMaidModCommands = builder
-            .comment("Allow Little Maid mod commands\n允许使用 Little Maid 模组自带指令")
-            .define("allowMaidModCommands", true);
-        builder.pop();
-
         // Response templates
         builder.comment("Response templates\n响应模板设置").push("responses");
         successResponse = builder
-            .comment("Success response template ({0} = message)\n成功时的响应模板（{0} 为消息内容）")
+            .comment("Success response template (%s = message)\n成功时的响应模板（%s 为消息内容）")
             .define("successResponse", "✅ %s");
         failureResponse = builder
-            .comment("Failure response template ({0} = message)\n失败时的响应模板（{0} 为消息内容）")
+            .comment("Failure response template (%s = message)\n失败时的响应模板（%s 为消息内容）")
             .define("failureResponse", "❌ %s");
         errorResponse = builder
-            .comment("Error response template ({0} = message)\n出错时的响应模板（{0} 为错误信息）")
+            .comment("Error response template (%s = message)\n出错时的响应模板（%s 为错误信息）")
             .define("errorResponse", "⚠️ Error: %s");
         cooldownResponse = builder
             .comment("Cooldown response\n冷却中的提示回复")
@@ -91,18 +85,13 @@ public class MaidCommandConfig {
         enableVoiceOutput = builder
             .comment("Enable voice output (uses LittleMaid's TTS)\n启用语音输出功能（使用 Little Maid 的语音合成）")
             .define("enableVoiceOutput", false);
-        voiceOutputLanguage = builder
-            .comment("Voice output language (follows game language)\n语音输出语言（跟随游戏语言设置）")
-            .define("voiceOutputLanguage", "zh-CN");
         builder.pop();
 
-        // Chat settings
-        builder.comment("Chat settings\n聊天设置").push("chat");
-        enableChatResponse = builder
-            .comment("Enable chat response from maids\n启用女仆的聊天响应功能")
-            .define("enableChatResponse", true);
+        // Feedback settings (the old section/key names are kept for
+        // compatibility with existing config files)
+        builder.comment("Feedback settings\n指令反馈设置").push("chat");
         chatResponseCooldown = builder
-            .comment("Chat response cooldown in milliseconds\n聊天响应冷却时间（毫秒）")
+            .comment("Minimum milliseconds between command feedback messages per maid\n同一女仆两条指令反馈之间的最短间隔（毫秒）")
             .define("chatResponseCooldown", 500);
         builder.pop();
 
@@ -115,10 +104,6 @@ public class MaidCommandConfig {
 
     public boolean allowVanillaCommands() {
         return allowVanillaCommands.get();
-    }
-
-    public boolean allowMaidModCommands() {
-        return allowMaidModCommands.get();
     }
 
     public String getSuccessResponse() {
@@ -143,14 +128,6 @@ public class MaidCommandConfig {
 
     public boolean enableVoiceOutput() {
         return enableVoiceOutput.get();
-    }
-
-    public String getVoiceOutputLanguage() {
-        return voiceOutputLanguage.get();
-    }
-
-    public boolean enableChatResponse() {
-        return enableChatResponse.get();
     }
 
     public int getChatResponseCooldown() {

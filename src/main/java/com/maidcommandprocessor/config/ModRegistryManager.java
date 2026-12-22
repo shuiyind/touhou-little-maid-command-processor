@@ -252,16 +252,8 @@ public class ModRegistryManager {
             if (itemRegistry != null) {
                 boolean exists = itemRegistry.containsKey(resourceId);
                 MaidCommandProcessor.LOGGER.info("Item {} from server registry: {}", itemId, exists);
-                
-                // 如果服务端注册表找不到，尝试检查是否在标准清单中
-                if (!exists && isStandardMod(modId)) {
-                    ModInfo info = getStandardModInfo(modId);
-                    if (info != null && info.items.contains(itemName)) {
-                        MaidCommandProcessor.LOGGER.info("Item {} found in standard config for mod {}", itemId, modId);
-                        return true;
-                    }
-                }
-                
+                // The live registry is authoritative. A name appearing in the
+                // static compatibility list does not mean that mod is installed.
                 return exists;
             } else {
                 MaidCommandProcessor.LOGGER.warn("Item registry not found for: {}", itemId);

@@ -8,14 +8,10 @@ import com.github.tartaricacid.touhoulittlemaid.ai.service.function.schema.param
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.maidcommandprocessor.MaidCommandProcessor;
 import com.maidcommandprocessor.config.ModRegistryManager;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.network.chat.Component;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-
-import java.util.List;
 
 public class ItemCheckTool implements ITool<ItemCheckTool.CheckResult> {
     
@@ -82,11 +78,24 @@ public class ItemCheckTool implements ITool<ItemCheckTool.CheckResult> {
             result.itemId(), result.type());
         
         if (callback.getMaid() == null) {
-            return callback.addToolResult(toolId, "Error: Maid is not valid");
+            return callback.addToolResult("Error: Maid is not valid", toolId);
         }
         
-        String itemId = result.itemId();
-        String type = result.type().toLowerCase();
+        String itemId = result.itemId() == null ? "" : result.itemId().strip();
+        if (!itemId.contains(":")) {
+            itemId = "minecraft:" + itemId;
+        }
+        ResourceLocation resourceId = ResourceLocation.tryParse(itemId);
+        if (resourceId == null) {
+            return callback.addToolResult(
+                    "Error: '" + result.itemId() + "' is not a valid resource ID. Use namespace:path, for example minecraft:diamond.",
+                    toolId
+            );
+        }
+        itemId = resourceId.toString();
+        String type = result.type() == null ? "item" : result.type().strip().toLowerCase();
+        String modId = resourceId.getNamespace();
+        String resourcePath = resourceId.getPath();
         
         boolean exists;
         String resourceType;
@@ -97,18 +106,14 @@ public class ItemCheckTool implements ITool<ItemCheckTool.CheckResult> {
             resourceType = "enchantment";
             
             if (exists) {
-                String modId = itemId.contains(":") ? itemId.split(":")[0] : "minecraft";
-                String enchantName = itemId.split(":")[1];
-                detailInfo = getEnchantDetailInfo(modId, enchantName);
+                detailInfo = getEnchantDetailInfo(modId, resourcePath);
             }
         } else {
             exists = ModRegistryManager.checkItemExists(itemId);
             resourceType = "item";
             
             if (exists) {
-                String modId = itemId.contains(":") ? itemId.split(":")[0] : "minecraft";
-                String itemName = itemId.split(":")[1];
-                detailInfo = getItemDetailInfo(modId, itemName);
+                detailInfo = getItemDetailInfo(modId, resourcePath);
             }
         }
         
@@ -116,12 +121,12 @@ public class ItemCheckTool implements ITool<ItemCheckTool.CheckResult> {
             String response = "'" + itemId + "' (" + resourceType + ") found in current modpack.\n" + 
                 detailInfo + result.description();
             MaidCommandProcessor.LOGGER.info(response);
-            return callback.addToolResult(toolId, response);
+            return callback.addToolResult(response, toolId);
         } else {
             String response = "Error: '" + itemId + "' (" + resourceType + ") not found in current modpack.\n" + 
                 "Please confirm the related mod is installed.\n" + result.description();
             MaidCommandProcessor.LOGGER.warn(response);
-            return callback.addToolResult(toolId, response);
+            return callback.addToolResult(response, toolId);
         }
     }
     

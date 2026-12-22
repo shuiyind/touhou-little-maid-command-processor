@@ -1,358 +1,167 @@
 # Maid Command Processor - 女仆指令处理器
 
 [![License](https://img.shields.io/badge/license-LGPL--2.1-green)](LICENSE)
-[![Java](https://img.shields.io/badge/Java-21-blue)](https://java.org/)
+[![Java](https://img.shields.io/badge/Java-21-blue)](https://adoptium.net/)
 [![NeoForge](https://img.shields.io/badge/NeoForge-21.1.249-orange)](https://neoforged.net/)
 [![Minecraft](https://img.shields.io/badge/MC-1.21.1-brightgreen)](https://minecraft.net/)
 
-> ⚠️ **免责声明 / Disclaimer**  
-> 本项目为新手个人借助AI开发的附属模组，代码质量和测试可能不够完善。**使用风险自负，包括但不限于游戏崩溃、存档损坏、指令执行异常等问题。**  
-> This project is developed by a beginner with AI assistance. Code quality and testing may be insufficient. **Use at your own risk, including but not limited to game crashes, save corruption, or unexpected command behavior.**
+车万女仆（Touhou Little Maid）的附属模组：通过女仆的 AI 工具系统理解玩家的自然语言愿望，执行 Minecraft 指令，并把真实结果反馈给玩家。
 
-车万女仆（Touhou Little Maid）的附属模组，让女仆能够通过AI对话系统智能执行Minecraft指令。
+> 本模组不包含大语言模型、API Key 或 TTS 服务。请先按车万女仆的说明配置可用的 LLM 站点；语音输出复用女仆自身配置的 TTS。
 
-## 🎯 快速链接
+## 当前能力
 
-- 📦 [版本发布](https://github.com/shuiyind/touhou-little-maid-command-processor/releases)
-- 🔍 [问题反馈](https://github.com/shuiyind/touhou-little-maid-command-processor/issues)
-- 💬 [讨论交流](https://github.com/shuiyind/touhou-little-maid-command-processor/discussions)
+- **AI 工具**：向车万女仆的 AI 对话注册 5 个工具。
+- **指令执行**：单条指令、分号分隔的批量指令，以及对女仆主人权限的检查。
+- **物品检查**：从当前游戏注册表确认物品或附魔是否真实存在。
+- **效果施加**：按现实时间秒数构建并执行 `/effect give`。
+- **权限管理**：查询、授予、设置和撤销四级权限，支持离线保存。
+- **结果反馈**：以 Minecraft 返回的执行结果为准，成功才显示成功；失败和错误有独立提示；可在配置中调整文字模板与反馈间隔。
+- **语音输出（可选）**：默认关闭。开启后，指令反馈会同时进入女仆聊天气泡，并请求能看到该女仆的客户端用女仆自己的 TTS 站点朗读；没有可用 TTS 时保留气泡。
 
-## 🎯 核心功能
+**尚未实现**：语音输入（STT）、自动拆解复杂多步任务、指令撤销/回滚。一次让女仆调用 `batch_command` 只是执行模型给出的若干条指令，不是自动任务规划器。
 
-### 1. AI 工具系统（5个自定义工具）
-| 工具 | ID | 描述 |
-|------|-----|------|
-| **minecraft_command** | `minecraft_command` | 执行单个Minecraft指令 |
-| **batch_command** | `batch_command` | 批量执行多条指令（自动优化） |
-| **permission** | `maid_permission` | 权限管理（查询、设置、撤销） |
-| **item_check** | `item_check` | 物品和附魔检查（支持MOD兼容） |
-| **apply_effect** | `apply_effect` | 应用BUFF/DEBUFF效果（现实时间秒） |
+## 环境要求
 
-### 2. 智能指令解析示例
-```
-玩家："给我力量3，24小时"
-AI解析：apply_effect(target="@s", effectType="strength", duration=86400, amplifier=2)
-女仆执行：✅ 成功应用力量效果（24现实小时）
-```
+| 项目 | 要求 |
+|---|---|
+| Minecraft | 1.21.1 |
+| NeoForge | 21.1.249 或兼容的 21.1.x |
+| Java | 21 |
+| 车万女仆 | 1.5.3+（必需依赖，模组 ID：`touhou_little_maid`） |
 
-### 3. 权限系统（4级）
-- **NONE (0)** - 无权限：不能执行任何命令
-- **BASIC (1)** - 初级管理：可以使用天气、时间、传送等基础命令
-- **ADVANCED (2)** - 管理员：可以执行 /op、/gamemode 等高级命令，可撤销BASIC权限
-- **ADMIN (3)** - 服务器之主：拥有所有权限，可管理其他玩家权限
+## 安装与使用
 
-**权限规则：**
-- 默认玩家权限为 NONE
-- 只有 ADMIN (3级) 可以设置任意玩家的权限
-- ADVANCED (2级) 只能撤销 BASIC (1级) 的权限
-- 单机玩家自动获得 ADMIN 权限
-- 局域网用户需要手动授权
+1. 将车万女仆和本模组的发布 jar 放入同一 `mods` 目录。
+2. 启动游戏，按车万女仆的说明配置 AI 聊天与 LLM 站点。
+3. 在女仆 AI 对话中用自然语言提出请求，例如：
+   - “把天气变成晴天” → `weather clear`
+   - “给我力量 III，持续 1 分钟” → `effect give @s minecraft:strength 60 2 false`
+   - “查看我的权限”
+4. 需要语音时，在女仆 AI 设置中为该女仆启用 TTS，再把本模组的 `voice.enableVoiceOutput` 改为 `true`。
 
-### 4. MOD 兼容性管理
-- ✅ 原版Minecraft指令（60+）
-- ✅ 车万女仆模组指令
-- ✅ 其他模组指令（动态注册表查询 + 本地缓存）
-- ✅ 主流MOD标准清单（AE2附属、匠魂、MEK等）
+工具是否被调用由车万女仆的 LLM 决定；LLM 不可用或工具未启用时，本模组不会自行解析自然语言。
 
-## 📁 项目架构
+## AI 工具
 
-```
-maid-command-processor/
-├── src/main/java/com/maidcommandprocessor/
-│   ├── MaidCommandProcessor.java          # 主Mod类
-│   │
-│   ├── ai/                                # AI工具系统
-│   │   ├── MaidToolRegistry.java          # 工具注册中心
-│   │   ├── MinecraftCommandTool.java      # 单命令执行
-│   │   ├── BatchCommandTool.java          # 批量命令执行
-│   │   ├── PermissionTool.java            # 权限管理工具
-│   │   ├── ItemCheckTool.java             # 物品/附魔检查
-│   │   ├── ApplyEffectTool.java           # BUFF/DEBUFF应用
-│   │   └── AINegotiationEngine.java       # AI谈判引擎
-│   │
-│   ├── handler/                           # 核心处理模块
-│   │   ├── CommandExecutorModule.java     # 命令执行（含NBT自动修复）
-│   │   ├── CommandQueueModule.java        # 命令队列管理
-│   │   ├── CompatibleCommandsModule.java  # 兼容指令解析
-│   │   └── PermissionModule.java          # 权限管理逻辑
-│   │
-│   ├── config/                            # 配置系统
-│   │   ├── MaidCommandConfig.java         # 主配置文件
-│   │   └── ModRegistryManager.java        # MOD兼容性管理器
-│   │
-│   ├── integration/                       # 外部集成
-│   │   ├── LittleMaidIntegration.java     # 车万女仆API集成
-│   │   ├── LittleMaidToolRegistry.java    # 工具注册（对接女仆AI）
-│   │   └── AIChatIntegration.java         # AI对话集成
-│   │
-│   ├── command/                           # 游戏指令
-│   │   └── MaidCommandExecutor.java       # /maidcmd 指令
-│   │
-│   ├── registry/                          # 注册系统
-│   │   └── CommandRegistry.java           # 指令注册表
-│   │
-│   ├── feedback/                          # 反馈系统
-│   │   └── MaidFeedbackSystem.java        # 玩家反馈收集
-│   │
-│   └── voice/                             # 语音模块
-│       ├── VoiceInputModule.java          # 语音输入
-│       └── VoiceOutputModule.java         # 语音输出（TTS）
-│
-└── src/main/resources/
-    ├── maid_command_processor/mod_compatibility.json  # MOD兼容清单
-    └── assets/maid_command_processor/lang/
-        ├── en_us.json                     # 英文
-        └── zh_cn.json                     # 中文
+| 工具 ID | 作用 | 说明 |
+|---|---|---|
+| `minecraft_command` | 执行单条指令 | 使用 Minecraft 1.21.1 指令语法；物品数据使用物品组件，不使用旧版 `{}` NBT 写法 |
+| `batch_command` | 执行多条指令 | 模型用分号 `;` 分隔指令；逐条检查权限并汇总成功数量 |
+| `manage_permission` | 权限管理 | `check` / `grant` / `revoke` / `set`；规则见下文 |
+| `check_item` | 检查物品或附魔 | 查询服务端真实注册表；静态兼容清单不再被当作“已安装”的证据 |
+| `apply_effect` | 施加效果 | 目标可以是选择器或玩家名；持续时间直接按秒传入，最长 1,000,000 秒 |
+
+工具通过车万女仆官方的 `@LittleMaidExtension` / `ILittleMaid#registerAITool(ToolRegister)` 扩展点注册，不直接修改它的工具表。
+
+## 权限
+
+默认 `permission.requirePermission = true`，权限等级保存在 `config/maid_command_processor_permissions.json`。
+
+| 等级 | 可执行的指令根 |
+|---|---|
+| `NONE`（0） | 无 |
+| `BASIC`（1） | `weather`、`time`、`tp`、`kill`、`give` |
+| `ADVANCED`（2） | BASIC 的全部指令，以及 `op`、`deop`、`gamemode`、`gamerule`、`fill`、`replaceitem`、`tag`、`title`、`bossbar`、`summon`、`setblock`、`scoreboard`、`effect`、`clone` |
+| `ADMIN`（3） | 任意已注册指令（内部 `maidcmd` 除外） |
+
+补充规则：
+
+- 除显式权限记录外，单人存档的主人以及原版权限等级 ≥ 3 的 OP 自动视为 `ADMIN`，这样专用服务器始终有人可以发放第一份权限。
+- `execute` **不**对 BASIC/ADVANCED 开放：它的 `run` 子命令可以嵌套任意指令，因此只允许 `ADMIN`。
+- 危险指令按配置前缀匹配，默认最低需要 `ADVANCED`。默认的 `/kill @a` 只拦截以它开头的写法，不会再把所有 `kill` 都升级为危险指令。
+- `permission.requirePermission = false` 会关闭本模组的女仆指令分级与危险前缀检查，但不会绕过 Minecraft 自身的指令权限，也不会允许 AI 调用内部 `maidcmd`。指令最终以主人自己的命令源执行，本模组不会提权：不是 OP 的玩家即使被授予 `ADVANCED`，Minecraft 仍可能拒绝 `op`、`gamemode` 等要求原版权限的指令。
+- `command_compatibility.allowVanillaCommands` 是保留旧键名的总开关：设为 `false` 会禁止所有经女仆执行的单条/批量指令（包括模组指令），即使权限为 `ADMIN` 或关闭了权限验证；升级不会把旧的 `false` 静默变回启用。
+- 权限分级是女仆工具调用层的策略，不是完整的安全沙箱。`give`、`op`、`setblock` 等本身就是高权限游戏能力，只应向信任的玩家授予相应等级。
+
+权限工具规则：
+
+- `ADMIN`：可以给其他在线玩家授予、设置或撤销权限；不能通过工具撤销或降低自己的等级，避免把唯一的权限管理入口锁死。
+- `ADVANCED`：只能把 `BASIC` 玩家撤销为 `NONE`，不能升级或设置别人。
+- 任意玩家都可以查看自己的权限；`ADMIN` 可以查看其他在线玩家。
+
+## 游戏内管理指令
+
+```text
+/maidcmd exec <command>   # 原始执行入口，仅模组 ADMIN 或服务端控制台可用
+/maidcmd check            # 查看自己的权限
+/maidcmd list             # 查看 BASIC/ADVANCED 指令根
 ```
 
-## 🚀 快速开始
+`/maidcmd exec` 是管理员排障入口，会绕过女仆的分级白名单，因此不进入 AI 工具；原始指令自身仍受 Minecraft 的权限约束。
 
-### 系统要求
-- **Java**: 21+
-- **Minecraft**: 1.21.1
-- **NeoForge**: 21.1.249+
-- **车万女仆 (Touhou Little Maid)**: 1.5.3+（必需依赖）
+## 配置
 
-### 编译构建
-```bash
-# 克隆并进入项目目录
-git clone <repository-url>
-cd touhou-little-maid-command-processor
+配置文件：`config/maid_command_processor-common.toml`。实际生效的配置如下：
 
-# 使用 Gradle 构建
-./gradlew build
-
-# Windows 用户使用：
-.\gradlew.bat build
-```
-
-**输出文件**: `build/libs/maid_command_processor-1.0.1.jar`
-
-### 安装步骤
-1. 确保已安装 **车万女仆 (Touhou Little Maid) 1.5.3+**
-2. 将编译后的 jar 文件放入 Minecraft 的 `mods` 文件夹
-3. 启动游戏，模组会自动加载并生成配置文件
-4. 配置文件位置：`config/maid_command_processor-common.toml`
-
-### 依赖项
-```toml
-[[dependencies.maid_command_processor]]
-modId = "touhoulittlemaid"
-mandatory = true  # 必需依赖
-versionRange = "[1.5.3,)"
-ordering = "NONE"
-side = "BOTH"
-
-## 📋 配置说明
-
-### 权限配置
 ```toml
 [permission]
-requirePermission = false                    # 是否需要权限检查
-whitelistPlayers = []                        # 白名单玩家（自动ADMIN）
-adminPlayers = []                            # 管理员玩家列表
-```
+requirePermission = true
 
-### MOD兼容性配置
-```toml
-[mod_compatibility]
-enableDynamicRegistry = true                 # 启用动态注册表查询
-standardMods = ["ae2", "tinker", "mekanism"] # 标准MOD清单
-customCommands = ["create:rotate"]           # 自定义模组指令
-customItems = ["create:kinetic_motor"]       # 自定义模组物品
-```
+[command_compatibility]
+allowVanillaCommands = true  # 兼容旧版：false 会禁止所有女仆 AI 指令
 
-### 命令执行配置
-```toml
-[command_execution]
-enableNbtAutoFix = true                      # 启用NBT标签自动修复
-commandCooldown = 500                        # 命令冷却时间（毫秒）
-enableCommandDedup = true                    # 启用命令去重
-batchThreshold = 3                           # 批量命令阈值（超过此数量使用批量执行）
-```
+[dangerous_commands]
+dangerousCommands = ["/kill @a", "/op @a", "/deop @a", "/ban", "/pardon", "/gamemode 3", "/gamemode 0", "/difficulty hard", "/difficulty easy", "/gamerule doDayNightCycle false", "/gamerule keepInventory true"]
+minPermissionForDangerous = 2
 
-### 响应模板配置
-```toml
 [responses]
-successResponse = "✅ %s"                   # 成功响应
-failureResponse = "❌ %s"                   # 失败响应
-errorResponse = "⚠️ Error: %s"              # 错误响应
-cooldownResponse = "⏳ 指令冷却中，请稍等"   # 冷却响应
-noPermissionResponse = "🔒 权限不足"        # 权限不足响应
-```
+successResponse = "✅ %s"
+failureResponse = "❌ %s"
+errorResponse = "⚠️ Error: %s"
+cooldownResponse = "⏳ 指令冷却中，请稍候"
+noPermissionResponse = "🔒 你没有权限使用此指令"
 
-### 语音配置（使用车万女仆TTS）
-```toml
-[voice]
-enableVoiceOutput = false                    # 启用语音输出（默认关闭）
-voiceOutputLanguage = "zh-CN"                # 预留项：实际语音语言/模型跟随女仆的 TTS 配置
-```
-
-启用后，女仆执行指令的反馈会通过**该女仆配置的 TTS 站点**朗读（在女仆 AI 设置界面配置，支持 Player2、FishAudio、GPT-SoVITS、Siliconflow、MiniMax、系统 TTS 等），同时显示聊天气泡作为兜底——未配置 TTS 站点时反馈仍以气泡文字呈现。语音仅对能"看到"该女仆的客户端播放。语音输入（STT）为实验性框架，未实现。
-
-### 聊天配置
-```toml
 [chat]
-enableChatResponse = true                    # 启用聊天响应
-chatResponseCooldown = 500                   # 响应冷却时间（毫秒）
+chatResponseCooldown = 500   # 同一女仆两条反馈之间的最短毫秒数
+
+[voice]
+enableVoiceOutput = false
 ```
 
-## 🎮 使用方法
+旧 README 中的 `whitelistPlayers`、`adminPlayers`、`command_execution.*`、`batchThreshold`、`commandCooldown` 从未实现。`allowMaidModCommands`、`enableChatResponse`、`voiceOutputLanguage` 没有实际效果，已移除。`allowVanillaCommands` 实际是旧版的总开关（名称虽带 Vanilla，但 `false` 会禁止所有女仆指令），v1.3.0 保留原键名和禁用行为，已有配置里的 `false` 不会因升级而恢复执行；旧文件中其他残留键会被忽略。语音模型和语言由女仆自己的 TTS 配置决定。
 
-### AI对话示例
+## 执行结果与反馈
 
-**基础指令：**
-1. 对女仆按 `T` 键打开对话框
-2. 输入自然语言：
-   - "让天气变成晴天" → 执行 `weather clear`
-   - "把时间改成白天" → 执行 `time set day`
-   - "给我一把钻石剑" → 执行 `give @p diamond_sword 1`
+- 执行前会解析并校验指令；不合法指令不消耗冷却。
+- 执行前还会确认解析结果中存在可执行指令；不完整的参数不会误当成成功，也不消耗冷却。
+- 执行时向 Minecraft 的 `CommandSourceStack` 链入 `CommandResultCallback`，以回调的 `success` 布尔值为准；`result` 数字只作诊断记录，不用来判成败（不同指令会返回 0 或负数）。
+- 语法错误、参数无法解析显示为错误；回调失败（例如没有匹配实体）显示为失败。
+- 同一玩家对同一指令有 3 秒去重窗口，同一女仆有 1 秒指令冷却。延迟的反馈按 `chat.chatResponseCooldown` 限流，队列有上限。
+- 语音输出默认关闭；关闭时不发气泡也不播放语音。开启后气泡是 TTS 不可用时的兜底。
 
-**物品给予（自动优化）：**
-```
-玩家："给我原版最强附魔的钻石剑"
-AI解析：
-  1. 检查 diamond_sword 是否存在 ✅
-  2. 检查附魔是否存在 ✅
-  3. 执行 /give @p diamond_sword 1 {Enchantments:[...]}
-女仆执行：✅ 成功获得附魔钻石剑
-```
+## 构建与测试
 
-**BUFF/DEBUFF应用（现实时间）：**
-```
-玩家："给我力量3，24小时"
-AI解析：apply_effect(target="@s", effectType="strength", duration=86400, amplifier=2)
-女仆执行：✅ 已施加力量III效果（24现实小时）
-```
-
-**权限管理：**
-```
-玩家："查看我的权限"
-AI解析：permission_check(target="@s")
-女仆回复：=== 权限等级 ===
-         玩家 'ShuiYinD' 的当前权限: 无权限 (等级 0)
-         
-         权限说明:
-         - 无权限 (0): 不能执行任何命令
-         - 初级管理 (1): 可以使用天气、时间、传送等基础命令
-         - 管理员 (2): 可以执行 /op、/gamemode 等高级命令
-         - 服务器之主 (3): 拥有所有权限，可以管理其他玩家权限
-```
-
-### 游戏内指令
-```
-/maidcommand execute <指令>    # 执行指令
-/maidcommand test              # 测试模组
-/maidcommand info              # 查看信息
-/maidcommand permissions       # 查看权限
-/maidcommand commands          # 查看兼容指令
-```
-
-## 🧠 核心特性
-
-### 1. NBT 标签自动修复
-AI生成的命令中NBT标签位置错误时自动修正：
-```
-错误格式：/give @p diamond{Enchantments:[...]} 1
-正确格式：/give @p diamond 1 {Enchantments:[...]}
-```
-
-### 2. 智能批量执行
-根据物品复杂度选择执行策略：
-- **简单物品** → 单命令执行
-- **复杂附魔** → 批量命令执行（优化性能）
-
-### 3. MOD 兼容性检查
-- **动态注册表查询**：运行时检测MOD是否存在
-- **标准MOD清单**：预定义主流MOD（AE2、匠魂、MEK等）
-- **本地缓存**：提升查询性能
-
-### 4. 命令去重和冷却
-- 防止AI重复执行相同命令
-- 可配置的冷却时间（默认500ms）
-- 智能命令队列管理
-
-## 🔌 扩展指南
-
-### 添加自定义工具
-在 `MaidToolRegistry.java` 中注册：
-```java
-MyCustomTool myTool = new MyCustomTool();
-ToolRegister.getAllTools().put(MyCustomTool.TOOL_ID, myTool);
-customTools.add(myTool);
-```
-
-### 添加MOD兼容
-在配置文件 `mod_compatibility.json` 中添加：
-```json
-{
-  "modId": "my_mod",
-  "items": ["my_mod:custom_item"],
-  "effects": ["my_mod:custom_effect"]
-}
-```
-
-## 📊 功能完成度
-
-| 模块 | 状态 | 完成度 |
-|------|------|--------|
-| AI工具系统（5个工具） | ✅ 完成 | 100% |
-| 权限系统（4级） | ✅ 完成 | 100% |
-| 命令执行（含NBT修复） | ✅ 完成 | 100% |
-| MOD兼容性管理 | ✅ 完成 | 100% |
-| 批量命令优化 | ✅ 完成 | 100% |
-| 配置系统 | ✅ 完成 | 100% |
-| 中英文支持 | ✅ 完成 | 100% |
-| 语音输出（女仆 TTS） | ✅ 完成 | 100% |
-| 语音输入（STT） | ⚠️ 实验性框架 | 扩展点保留 |
-| 反馈系统 | ✅ 完成 | 100% |
-
-**总体完成度：约95%**（核心功能全部完成；语音输出已实现，语音输入保留为实验性扩展点）
-
-> 语音输出默认未启用（`voice.enableVoiceOutput`），且需要在女仆 AI 设置中为女仆配置 TTS 站点才会发声；未配置时反馈以女仆聊天气泡文字呈现（兜底）。语音模型/语言跟随女仆自身的 TTS 配置。语音输入（STT）目前仅为框架/扩展点，未实现。
-
-## 🔨 CI/CD & 开发工具
-
-### GitHub Actions
-本项目使用 GitHub Actions 进行持续集成：
-- **Gradle Build** - 自动构建和测试
-- **CodeQL Analysis** - 静态代码安全分析
-- **Issue Manager** - 自动化 Issue 管理
-
-### 代码质量
-- ✅ CodeQL 安全扫描
-- ✅ Gradle Configuration Cache（加速构建）
-
-## 📝 更新日志
-
-完整更新日志由 release-please 自动维护，唯一权威来源见 [CHANGELOG.md](CHANGELOG.md)（每个版本合并后自动生成，此处不再重复维护以免过期）。
-
-近期版本概览：v1.1.0 反馈系统完成并接入命令执行流程；v1.0.3 / v1.0.2 依赖与配置修复；v1.0.1 仓库清理与 CI 修复；v1.0.0 首个 Pre-release（AI 工具系统、权限系统、NBT 修复等核心功能）。
-
-## 📄 许可证
-[LGPL-2.1](LICENSE) - 自由软件许可证，允许修改和再分发。
-
-## 🤝 贡献
-欢迎提交 Issue 和 Pull Request！
-
-### 开发环境搭建
 ```bash
-# 克隆项目
-git clone <repository-url>
-cd touhou-little-maid-command-processor
+# Windows
+gradlew.bat build
+gradlew.bat test
 
-# 构建项目
+# Linux/macOS
 ./gradlew build
+./gradlew test
+```
 
-# 运行客户端测试
-./gradlew runClient
+构建需要联网从 Curse Maven 解析车万女仆 1.5.3 依赖。`build` 会运行 JUnit 测试，覆盖权限矩阵、危险指令匹配、命令根白名单和效果指令构建。测试结果位于 `build/reports/tests/test/`，模组 jar 位于 `build/libs/`。
 
-# 生成数据文件（可选）
-./gradlew data
+### 代码入口
 
-## 📧 反馈与问题
-如有问题或建议，请在 [GitHub Issues](https://github.com/shuiyind/touhou-little-maid-command-processor/issues) 中提交！
+- `src/main/java/com/maidcommandprocessor/MaidCommandProcessor.java`：模组生命周期入口。
+- `src/main/java/com/maidcommandprocessor/integration/LittleMaidAiExtension.java`：车万女仆官方工具扩展入口。
+- `src/main/java/com/maidcommandprocessor/handler/CommandPolicy.java`：无 Minecraft 运行时依赖的指令权限规则。
+- `src/main/java/com/maidcommandprocessor/handler/CommandExecutorModule.java`：命令验证、执行和结果捕获。
+- `src/main/java/com/maidcommandprocessor/handler/PermissionModule.java`：权限持久化与玩家等级。
+- `src/main/java/com/maidcommandprocessor/feedback/MaidFeedbackSystem.java`：反馈队列与投递。
+- `src/main/java/com/maidcommandprocessor/client/VoiceSpeakClientHandler.java`：客户端 TTS 播放。
 
----
+## 验证边界
 
-*Made with ❤️ by [shuiyind](https://github.com/shuiyind)*
+自动化测试验证纯规则与效果指令构建；完整构建验证打包和依赖元数据。真实 LLM 对话、游戏内指令效果和 TTS 播放仍取决于实际客户端、LLM 配置与 TTS 站点，发布前应在目标游戏实例中按上述示例实测。
+
+## 更新日志
+
+完整版本记录见 [CHANGELOG.md](CHANGELOG.md)，由 release-please 根据提交维护。
+
+## 许可证
+
+[LGPL-2.1](LICENSE)

@@ -50,18 +50,14 @@ public class PermissionModule {
     public static PermissionLevel getPlayerPermission(net.minecraft.server.level.ServerPlayer player) {
         UUID playerId = player.getUUID();
         
-        // 检查是否有明确设置的权限
-        if (playerPermissions.containsKey(playerId)) {
-            return playerPermissions.get(playerId);
-        }
-        
-        // 服务器主人（单人游戏）自动获得 ADMIN 权限
-        if (server != null && server.isSingleplayer() && server.isSingleplayerOwner(player.getGameProfile())) {
-            return PermissionLevel.ADMIN;
-        }
-        
-        // 默认权限为 NONE
-        return PermissionLevel.NONE;
+        boolean singleplayerOwner = server != null
+                && server.isSingleplayer()
+                && server.isSingleplayerOwner(player.getGameProfile());
+        // 没有显式记录时，单人主人或原版 OP（等级 3+）才自动获得 ADMIN，
+        // 以解决专用服务器初始无人能发放权限的问题。任何显式记录（包括 NONE）
+        // 都优先，因此撤销不会被自动 ADMIN 规则“复活”。
+        return PermissionRules.effectiveLevel(
+                playerPermissions.get(playerId), singleplayerOwner, player.hasPermissions(3));
     }
     
     public static boolean hasPermission(net.minecraft.server.level.ServerPlayer player, PermissionLevel requiredLevel) {
@@ -88,6 +84,15 @@ public class PermissionModule {
             );
             return false;
         }
+        // 防止 ADMIN 把自己降级后无法再通过女仆管理权限（单人主人会立即失去恢复入口）。
+        if (operator.getUUID().equals(target.getUUID())
+                && newLevel.getLevel() < operatorLevel.getLevel()) {
+            MaidCommandProcessor.LOGGER.warn(
+                    "ADMIN [{}] cannot lower their own permission level",
+                    operator.getName().getString()
+            );
+            return false;
+        }
         
         UUID targetId = target.getUUID();
         String targetName = target.getName().getString();
@@ -106,10 +111,8 @@ public class PermissionModule {
     }
     
     /**
-     * ADVANCED (2级) 只能撤销 BASIC (1级) 的权限
-     * - 不能升级 BASIC 到 ADVANCED
-     * - 不能添加新用户到 BASIC
-     * - 可以撤销 BASIC 的权限（降级到 NONE）
+     * ADMIN 可以撤销任意非 NONE 的权限；ADVANCED 只能撤销 BASIC 的权限。
+     * 不能再通过 ADVANCED 升级、添加或撤销更高级别的用户。
      */
     public static boolean revokePermission(
             net.minecraft.server.level.ServerPlayer revoker,
@@ -118,10 +121,10 @@ public class PermissionModule {
         PermissionLevel revokerLevel = getPlayerPermission(revoker);
         PermissionLevel revokeeLevel = getPlayerPermission(revokee);
         
-        // 只有 ADVANCED (2级) 可以撤销 BASIC (1级) 的权限
-        if (revokerLevel != PermissionLevel.ADVANCED || revokeeLevel != PermissionLevel.BASIC) {
+        if (revoker.getUUID().equals(revokee.getUUID())
+                || !PermissionRules.canRevoke(revokerLevel, revokeeLevel)) {
             MaidCommandProcessor.LOGGER.warn(
-                "Player [{}] ({}), cannot revoke permission from [{}] ({}) - mismatched levels",
+                "Player [{}] ({}) cannot revoke permission from [{}] ({})",
                 revoker.getName().getString(),
                 revokerLevel.getName(),
                 revokee.getName().getString(),
@@ -132,20 +135,24 @@ public class PermissionModule {
         
         UUID revokeeId = revokee.getUUID();
         String revokeeName = revokee.getName().getString();
-        playerPermissions.remove(revokeeId); // 移除权限，回到 NONE
+        // Store NONE explicitly. Removing the record would make an OP or the
+        // singleplayer owner fall back to implicit ADMIN, effectively undoing
+        // the revocation that we are about to report as successful.
+        playerPermissions.put(revokeeId, PermissionLevel.NONE);
         
         // 自动保存权限数据
         savePermissions();
         
         MaidCommandProcessor.LOGGER.info(
-            "ADVANCED [{}] revoked permission from BASIC [{}], now {}",
+            "Player [{}] revoked permission from [{}] (was {}), now {}",
             revoker.getName().getString(),
             revokeeName,
+            revokeeLevel.getName(),
             PermissionLevel.NONE.getName()
         );
         return true;
     }
-    
+
     /**
      * 检查是否可以撤销权限
      * 只有 ADVANCED (2级) 可以撤销 BASIC (1级) 的权限
@@ -154,10 +161,7 @@ public class PermissionModule {
             net.minecraft.server.level.ServerPlayer revoker,
             net.minecraft.server.level.ServerPlayer revokee) {
         
-        PermissionLevel revokerLevel = getPlayerPermission(revoker);
-        PermissionLevel revokeeLevel = getPlayerPermission(revokee);
-        
-        return revokerLevel == PermissionLevel.ADVANCED && revokeeLevel == PermissionLevel.BASIC;
+        return PermissionRules.canRevoke(getPlayerPermission(revoker), getPlayerPermission(revokee));
     }
     
     /**
@@ -168,7 +172,7 @@ public class PermissionModule {
         
         PermissionLevel grantorLevel = getPlayerPermission(grantor);
         
-        return grantorLevel == PermissionLevel.ADMIN;
+        return PermissionRules.canGrant(grantorLevel);
     }
     
     /**

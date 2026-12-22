@@ -72,14 +72,14 @@ public class BatchCommandTool implements ITool<BatchCommandTool.BatchResult> {
         MaidCommandProcessor.LOGGER.info("BatchCommandTool called with commands: {}, description: {}", result.commands(), result.description());
         
         if (callback.getMaid() == null) {
-            return callback.addToolResult(toolId, "Error: Maid is not valid");
+            return callback.addToolResult("Error: Maid is not valid", toolId);
         }
         
         EntityMaid maid = callback.getMaid();
         net.minecraft.world.entity.LivingEntity ownerEntity = maid.getOwner();
         
         if (!(ownerEntity instanceof ServerPlayer owner)) {
-            return callback.addToolResult(toolId, "Error: Owner is not a valid player");
+            return callback.addToolResult("Error: Owner is not a valid player", toolId);
         }
         
         try {
@@ -93,7 +93,7 @@ public class BatchCommandTool implements ITool<BatchCommandTool.BatchResult> {
             }
             
             if (commands.isEmpty()) {
-                return callback.addToolResult(toolId, "No valid commands found");
+                return callback.addToolResult("No valid commands found", toolId);
             }
             
             int successCount = CommandExecutorModule.executeBatchCommands(
@@ -103,13 +103,21 @@ public class BatchCommandTool implements ITool<BatchCommandTool.BatchResult> {
                 maid
             );
             
-            String response = "Successfully executed " + successCount + "/" + commands.size() + " batch commands: " + result.description();
+            String response;
+            if (successCount == commands.size()) {
+                response = "Successfully executed all " + commands.size() + " batch commands: " + result.description();
+            } else if (successCount > 0) {
+                response = "Partially executed batch commands: " + successCount + "/" + commands.size()
+                        + " succeeded: " + result.description();
+            } else {
+                response = "Failed to execute all " + commands.size() + " batch commands: " + result.description();
+            }
             MaidCommandProcessor.LOGGER.info(response);
-            return callback.addToolResult(toolId, response);
+            return callback.addToolResult(response, toolId);
         } catch (Exception e) {
             String error_msg = "Error executing batch commands: " + e.getMessage();
             MaidCommandProcessor.LOGGER.error(error_msg, e);
-            return callback.addToolResult(toolId, error_msg);
+            return callback.addToolResult(error_msg, toolId);
         }
     }
     

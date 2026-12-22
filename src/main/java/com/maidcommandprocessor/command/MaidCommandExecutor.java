@@ -1,7 +1,7 @@
 package com.maidcommandprocessor.command;
 
 import com.maidcommandprocessor.MaidCommandProcessor;
-import com.maidcommandprocessor.config.MaidCommandConfig;
+import com.maidcommandprocessor.handler.CommandPolicy;
 import com.maidcommandprocessor.handler.CommandExecutorModule;
 import com.maidcommandprocessor.handler.PermissionModule;
 import com.maidcommandprocessor.handler.PermissionModule.PermissionLevel;
@@ -20,6 +20,7 @@ public class MaidCommandExecutor {
         dispatcher.register(
             Commands.literal("maidcmd")
                 .then(Commands.literal("exec")
+                    .requires(MaidCommandExecutor::canUseExec)
                     .then(Commands.argument("command", StringArgumentType.greedyString())
                         .executes(MaidCommandExecutor::executeCommand)))
                 .then(Commands.literal("check")
@@ -39,7 +40,7 @@ public class MaidCommandExecutor {
             source.getServer().getCommands().performPrefixedCommand(source, command);
             
             source.sendSystemMessage(
-                Component.translatable("maid_command_processor.executor.success", command)
+                Component.translatable("maid_command_processor.executor.dispatched", command)
             );
             
             return Command.SINGLE_SUCCESS;
@@ -77,18 +78,31 @@ public class MaidCommandExecutor {
     private static int listCommands(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
         
-        source.sendSystemMessage(Component.translatable("maid_command_processor.executor.vanilla_commands"));
+        source.sendSystemMessage(Component.translatable("maid_command_processor.executor.basic_commands"));
         
-        for (String cmd : CommandExecutorModule.getVanillaCommands()) {
+        for (String cmd : CommandPolicy.getBasicCommands()) {
             source.sendSystemMessage(Component.literal("  - " + cmd));
         }
         
-        source.sendSystemMessage(Component.translatable("maid_command_processor.executor.maid_commands"));
+        source.sendSystemMessage(Component.translatable("maid_command_processor.executor.advanced_commands"));
         
-        for (String cmd : CommandExecutorModule.getMaidModCommands()) {
+        for (String cmd : CommandPolicy.getAdvancedCommands()) {
             source.sendSystemMessage(Component.literal("  - " + cmd));
         }
         
         return Command.SINGLE_SUCCESS;
+    }
+
+    /**
+     * Raw command execution bypasses the maid's tiered policy, so it is
+     * reserved for mod ADMINs. Non-player command sources (the dedicated
+     * server console or command blocks) must also hold vanilla permission 2+.
+     */
+    private static boolean canUseExec(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player != null) {
+            return PermissionModule.getPlayerPermission(player) == PermissionLevel.ADMIN;
+        }
+        return source.hasPermission(2);
     }
 }
